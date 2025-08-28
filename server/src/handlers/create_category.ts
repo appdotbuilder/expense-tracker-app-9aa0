@@ -1,16 +1,34 @@
+import { db } from '../db';
+import { categoriesTable, usersTable } from '../db/schema';
 import { type CreateCategoryInput, type Category } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function createCategory(input: CreateCategoryInput): Promise<Category> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create a new category by:
-    // 1. Validating the user exists
-    // 2. Inserting new category record into database
-    // 3. Returning the created category
-    return Promise.resolve({
-        id: 0,
+export const createCategory = async (input: CreateCategoryInput): Promise<Category> => {
+  try {
+    // 1. Validate that the user exists
+    const userExists = await db.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.id, input.user_id))
+      .execute();
+
+    if (userExists.length === 0) {
+      throw new Error(`User with id ${input.user_id} does not exist`);
+    }
+
+    // 2. Insert new category record into database
+    const result = await db.insert(categoriesTable)
+      .values({
         user_id: input.user_id,
         name: input.name,
-        type: input.type,
-        created_at: new Date()
-    } as Category);
-}
+        type: input.type
+      })
+      .returning()
+      .execute();
+
+    // 3. Return the created category
+    return result[0];
+  } catch (error) {
+    console.error('Category creation failed:', error);
+    throw error;
+  }
+};

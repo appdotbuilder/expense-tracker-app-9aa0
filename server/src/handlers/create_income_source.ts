@@ -1,15 +1,32 @@
+import { db } from '../db';
+import { incomeSourcesTable, usersTable } from '../db/schema';
+import { eq } from 'drizzle-orm';
 import { type CreateIncomeSourceInput, type IncomeSource } from '../schema';
 
-export async function createIncomeSource(input: CreateIncomeSourceInput): Promise<IncomeSource> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create a new income source by:
-    // 1. Validating the user exists
-    // 2. Inserting new income source record into database
-    // 3. Returning the created income source
-    return Promise.resolve({
-        id: 0,
+export const createIncomeSource = async (input: CreateIncomeSourceInput): Promise<IncomeSource> => {
+  try {
+    // Validate the user exists
+    const existingUser = await db.select()
+      .from(usersTable)
+      .where(eq(usersTable.id, input.user_id))
+      .execute();
+
+    if (existingUser.length === 0) {
+      throw new Error(`User with id ${input.user_id} not found`);
+    }
+
+    // Insert income source record
+    const result = await db.insert(incomeSourcesTable)
+      .values({
         user_id: input.user_id,
-        name: input.name,
-        created_at: new Date()
-    } as IncomeSource);
-}
+        name: input.name
+      })
+      .returning()
+      .execute();
+
+    return result[0];
+  } catch (error) {
+    console.error('Income source creation failed:', error);
+    throw error;
+  }
+};

@@ -1,21 +1,60 @@
+import { db } from '../db';
+import { creditsTable } from '../db/schema';
 import { type UpdateCreditInput, type Credit } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function updateCredit(input: UpdateCreditInput): Promise<Credit> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to update an existing credit entry by:
-    // 1. Finding the credit entry by id
-    // 2. Verifying user ownership
-    // 3. Updating the credit entry with provided fields (including is_paid status)
-    // 4. Returning the updated credit entry
-    return Promise.resolve({
-        id: input.id,
-        user_id: 0,
-        creditor_id: input.creditor_id || 0,
-        amount: input.amount || 0,
-        due_date: input.due_date || new Date(),
-        notes: input.notes || null,
-        is_paid: input.is_paid || false,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Credit);
-}
+export const updateCredit = async (input: UpdateCreditInput): Promise<Credit> => {
+  try {
+    // First, check if the credit exists
+    const existingCredit = await db.select()
+      .from(creditsTable)
+      .where(eq(creditsTable.id, input.id))
+      .execute();
+
+    if (existingCredit.length === 0) {
+      throw new Error(`Credit with id ${input.id} not found`);
+    }
+
+    // Build the update object with only provided fields
+    const updateData: any = {
+      updated_at: new Date()
+    };
+
+    if (input.creditor_id !== undefined) {
+      updateData.creditor_id = input.creditor_id;
+    }
+
+    if (input.amount !== undefined) {
+      updateData.amount = input.amount.toString(); // Convert to string for numeric column
+    }
+
+    if (input.due_date !== undefined) {
+      updateData.due_date = input.due_date;
+    }
+
+    if (input.notes !== undefined) {
+      updateData.notes = input.notes;
+    }
+
+    if (input.is_paid !== undefined) {
+      updateData.is_paid = input.is_paid;
+    }
+
+    // Update the credit record
+    const result = await db.update(creditsTable)
+      .set(updateData)
+      .where(eq(creditsTable.id, input.id))
+      .returning()
+      .execute();
+
+    // Convert numeric fields back to numbers before returning
+    const credit = result[0];
+    return {
+      ...credit,
+      amount: parseFloat(credit.amount) // Convert string back to number
+    };
+  } catch (error) {
+    console.error('Credit update failed:', error);
+    throw error;
+  }
+};

@@ -1,18 +1,39 @@
+import { db } from '../db';
+import { usersTable } from '../db/schema';
 import { type RegisterUserInput, type User } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function registerUser(input: RegisterUserInput): Promise<User> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to register a new user by:
-    // 1. Checking if email already exists
-    // 2. Hashing the password using bcrypt or similar
-    // 3. Inserting new user record into database
-    // 4. Returning the created user (without password_hash)
-    return Promise.resolve({
-        id: 0,
+export const registerUser = async (input: RegisterUserInput): Promise<User> => {
+  try {
+    // Check if user with email already exists
+    const existingUser = await db.select()
+      .from(usersTable)
+      .where(eq(usersTable.email, input.email))
+      .execute();
+
+    if (existingUser.length > 0) {
+      throw new Error('User with this email already exists');
+    }
+
+    // Hash the password using Bun's built-in password hashing
+    const passwordHash = await Bun.password.hash(input.password);
+
+    // Insert new user record
+    const result = await db.insert(usersTable)
+      .values({
         email: input.email,
-        password_hash: '', // This should be hashed in real implementation
-        full_name: input.full_name,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as User);
-}
+        password_hash: passwordHash,
+        full_name: input.full_name
+      })
+      .returning()
+      .execute();
+
+    const user = result[0];
+    return {
+      ...user
+    };
+  } catch (error) {
+    console.error('User registration failed:', error);
+    throw error;
+  }
+};

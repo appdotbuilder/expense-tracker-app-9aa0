@@ -1,16 +1,33 @@
+import { db } from '../db';
+import { creditorsTable, usersTable } from '../db/schema';
 import { type CreateCreditorInput, type Creditor } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function createCreditor(input: CreateCreditorInput): Promise<Creditor> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create a new creditor by:
-    // 1. Validating the user exists
-    // 2. Inserting new creditor record into database
-    // 3. Returning the created creditor
-    return Promise.resolve({
-        id: 0,
+export const createCreditor = async (input: CreateCreditorInput): Promise<Creditor> => {
+  try {
+    // Validate that the user exists
+    const user = await db.select()
+      .from(usersTable)
+      .where(eq(usersTable.id, input.user_id))
+      .execute();
+
+    if (user.length === 0) {
+      throw new Error(`User with id ${input.user_id} not found`);
+    }
+
+    // Insert creditor record
+    const result = await db.insert(creditorsTable)
+      .values({
         user_id: input.user_id,
         name: input.name,
-        contact_info: input.contact_info,
-        created_at: new Date()
-    } as Creditor);
-}
+        contact_info: input.contact_info
+      })
+      .returning()
+      .execute();
+
+    return result[0];
+  } catch (error) {
+    console.error('Creditor creation failed:', error);
+    throw error;
+  }
+};
